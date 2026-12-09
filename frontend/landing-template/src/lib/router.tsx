@@ -49,6 +49,7 @@ export function navigate(to: string, { replace = false }: { replace?: boolean } 
   }
   window.history[replace ? 'replaceState' : 'pushState']({}, '', url.pathname + url.search + url.hash)
   window.dispatchEvent(new Event(EVENT))
+  if (same) scrollToHash(url.hash, true)
 }
 
 export function scrollToHash(hash: string, smooth = true) {
