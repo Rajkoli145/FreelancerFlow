@@ -188,6 +188,29 @@ npm run dev
 Backend runs at: `http://localhost:5000`
 Swagger UI: `http://localhost:5000/api-docs`
 
+#### Create an admin account
+
+The admin dashboard (`/admin`) requires a user with the `admin` role. Bootstrap one
+with the seed script — it creates the account if it does not exist, or promotes an
+existing account (keeping its current password):
+
+```bash
+cd backend
+
+# Create a new admin (password must be at least 8 characters)
+ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=super-secret-1 npm run seed:admin
+
+# Or promote an existing account
+ADMIN_EMAIL=you@example.com npm run seed:admin
+```
+
+You can also put `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_NAME` in `backend/.env`
+and run `npm run seed:admin` with no inline variables. Then sign in normally — admins
+are redirected to `/admin`.
+
+> Promote only accounts you control. Anyone with the `admin` role can read
+> platform-wide metrics across all users.
+
 ### 3. Frontend setup
 
 ```bash
@@ -234,7 +257,7 @@ npm run test:coverage
 
 ### Backend (Jest + Supertest)
 
-Tests run against an in-memory MongoDB instance — no external database required.
+Tests run against a single in-memory MongoDB instance — no external database or `.env.test` file is required. Jest starts the database once in `globalSetup` and the suites share it (`maxWorkers: 1`).
 
 ```bash
 cd backend
@@ -316,6 +339,7 @@ Interactive docs: `http://localhost:5000/api-docs` (Swagger UI)
 | GET | `/invoice/:id/pdf` | Download PDF invoice | Yes |
 | GET | `/dashboard` | Dashboard summary stats | Yes |
 | GET | `/report/summary` | Financial report | Yes |
+| GET | `/admin/metrics` | Platform metrics | Yes (admin) |
 | GET | `/health` | Health check | No |
 
 All protected endpoints require an `Authorization: Bearer <token>` header.
@@ -331,7 +355,7 @@ Build and run the backend in a container:
 docker build -t freelancerflow .
 
 # Run with environment variables
-docker run -p 3000:3000 \
+docker run -p 5000:5000 \
   -e NODE_ENV=production \
   -e MONGO_URI=mongodb+srv://... \
   -e JWT_SECRET=your-secret \
