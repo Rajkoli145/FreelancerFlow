@@ -8,6 +8,7 @@ import PageHeader from '../../components/ui/PageHeader';
 import ProjectRow from '../../components/projects/ProjectRow';
 import Pagination from '../../components/ui/Pagination';
 import { getProjects, getProjectStats } from '../../api/projectApi';
+import { getClients } from '../../api/clientApi';
 import '../../styles/global/neumorphism.css';
 
 const ProjectsListPage = () => {
@@ -22,8 +23,9 @@ const ProjectsListPage = () => {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  
+
   // Filters
+  const [clients, setClients] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedClient, setSelectedClient] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
@@ -49,27 +51,17 @@ const ProjectsListPage = () => {
       };
 
       const response = await getProjects(params);
-      
-      // Backend returns { success: true, data: [...] }
-      if (response.data) {
-        setProjects(response.data);
-        setTotalPages(response.totalPages || 1);
-        setTotalItems(response.total || response.data.length);
-      } else if (Array.isArray(response)) {
-        setProjects(response);
-        setTotalItems(response.length);
-        setTotalPages(1);
-      } else {
-        setProjects([]);
-      }
+
+      // Backend returns { success: true, data: [...], total, totalPages }
+      const projectList = response.data || [];
+      setProjects(Array.isArray(projectList) ? projectList : []);
+      setTotalPages(response.totalPages || 1);
+      setTotalItems(response.total || projectList.length);
     } catch (err) {
       console.error('Error fetching projects:', err);
-      setError(err.message || 'Failed to load projects');
-      
-      // Use mock data if API fails
-      setProjects(getMockProjects());
-      setTotalItems(getMockProjects().length);
-      setTotalPages(1);
+      setError(err.message || err.error || 'Failed to load projects');
+      setProjects([]);
+      setTotalItems(0);
     } finally {
       setLoading(false);
     }
@@ -82,14 +74,23 @@ const ProjectsListPage = () => {
       setStats(response);
     } catch (err) {
       console.error('Error fetching stats:', err);
-      // Use mock stats if API fails
-      setStats({
-        total: 24,
-        active: 12,
-        hoursThisMonth: 156,
-      });
+      setStats({ total: 0, active: 0, hoursThisMonth: 0 });
     }
   };
+
+  // Load clients for the filter dropdown
+  useEffect(() => {
+    const fetchClients = async () => {
+      try {
+        const response = await getClients();
+        setClients(response.data || []);
+      } catch (err) {
+        console.error('Error fetching clients:', err);
+        setClients([]);
+      }
+    };
+    fetchClients();
+  }, []);
 
   // Fetch data on mount and when filters change
   useEffect(() => {
@@ -113,73 +114,8 @@ const ProjectsListPage = () => {
     setCurrentPage(page);
   };
 
-  // Mock data for development/testing
-  const getMockProjects = () => [
-    {
-      id: '1',
-      name: 'Website Redesign',
-      client: { name: 'Acme Corp' },
-      dueDate: '2025-12-20',
-      hoursLogged: 45.5,
-      status: 'Active',
-    },
-    {
-      id: '2',
-      name: 'Mobile App Development',
-      client: { name: 'TechStart Inc' },
-      dueDate: '2026-01-15',
-      hoursLogged: 120.0,
-      status: 'Active',
-    },
-    {
-      id: '3',
-      name: 'Brand Identity',
-      client: { name: 'Design Co' },
-      dueDate: '2025-11-30',
-      hoursLogged: 32.0,
-      status: 'Overdue',
-    },
-    {
-      id: '4',
-      name: 'E-commerce Platform',
-      client: { name: 'Shop Global' },
-      dueDate: '2026-02-28',
-      hoursLogged: 85.5,
-      status: 'Active',
-    },
-    {
-      id: '5',
-      name: 'Marketing Campaign',
-      client: { name: 'Marketing Pro' },
-      dueDate: '2025-12-10',
-      hoursLogged: 15.0,
-      status: 'On Hold',
-    },
-    {
-      id: '6',
-      name: 'Database Migration',
-      client: { name: 'Data Systems' },
-      dueDate: '2025-10-15',
-      hoursLogged: 60.0,
-      status: 'Completed',
-    },
-  ];
-
-  // Filter projects locally if using mock data
-  const filteredProjects = projects.filter((project) => {
-    const matchesSearch = !searchQuery || 
-      project.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      project.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      project.client?.name?.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const matchesClient = !selectedClient || 
-      project.client?.name === selectedClient || 
-      project.clientName === selectedClient;
-    
-    const matchesStatus = !selectedStatus || project.status === selectedStatus;
-
-    return matchesSearch && matchesClient && matchesStatus;
-  });
+  // Filtering (search/client/status) is applied by the API; render as returned.
+  const filteredProjects = projects;
 
   return (
     <div className="neu-container space-y-6">
@@ -197,21 +133,21 @@ const ProjectsListPage = () => {
         <StatCard 
           icon={Briefcase}
           title="Total Projects"
-          value={stats.total || filteredProjects.length}
+          value={stats.total ?? 0}
           iconBg="#4A5FFF"
         />
         
         <StatCard 
           icon={CheckCircle}
           title="Active Projects"
-          value={stats.active || filteredProjects.filter(p => p.status === 'Active').length}
+          value={stats.active ?? 0}
           iconBg="#22c55e"
         />
         
         <StatCard 
           icon={Clock}
           title="Hours This Month"
-          value={`${stats.hoursThisMonth || 156} h`}
+          value={`${stats.hoursThisMonth ?? 0} h`}
           iconBg="#4A5FFF"
         />
       </div>
@@ -235,12 +171,9 @@ const ProjectsListPage = () => {
             className="neu-input"
           >
             <option value="">All Clients</option>
-            <option value="Acme Corp">Acme Corp</option>
-            <option value="TechStart Inc">TechStart Inc</option>
-            <option value="Design Co">Design Co</option>
-            <option value="Shop Global">Shop Global</option>
-            <option value="Marketing Pro">Marketing Pro</option>
-            <option value="Data Systems">Data Systems</option>
+            {clients.map((client) => (
+              <option key={client._id} value={client._id}>{client.name}</option>
+            ))}
           </select>
 
           {/* Status Filter */}
@@ -250,10 +183,10 @@ const ProjectsListPage = () => {
             className="neu-input"
           >
             <option value="">All Statuses</option>
-            <option value="Active">Active</option>
-            <option value="Completed">Completed</option>
-            <option value="On Hold">On Hold</option>
-            <option value="Overdue">Overdue</option>
+            <option value="active">Active</option>
+            <option value="on_hold">On Hold</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
           </select>
         </div>
       </div>
@@ -263,7 +196,7 @@ const ProjectsListPage = () => {
         {error && (
           <div className="p-4 neu-card-inset mb-4">
             <p className="text-sm" style={{ color: 'var(--neu-warning)' }}>
-              ⚠️ Using mock data. API Error: {error}
+              ⚠️ {error}
             </p>
           </div>
         )}

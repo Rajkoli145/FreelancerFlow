@@ -16,7 +16,9 @@ const EditProjectPage = () => {
   const [formData, setFormData] = useState({
     projectTitle: '',
     client: '',
+    billingType: 'Hourly',
     hourlyRate: '',
+    fixedPrice: '',
     startDate: '',
     dueDate: '',
     status: 'active',
@@ -53,7 +55,9 @@ const EditProjectPage = () => {
         setFormData({
           projectTitle: project.title || project.name || '',
           client: project.clientId?._id || project.clientId || '',
+          billingType: project.billingType || 'Hourly',
           hourlyRate: project.hourlyRate?.toString() || '',
+          fixedPrice: project.fixedPrice?.toString() || '',
           startDate: project.startDate ? new Date(project.startDate).toISOString().split('T')[0] : '',
           dueDate: project.deadline ? new Date(project.deadline).toISOString().split('T')[0] : '',
           status: project.status || 'active',
@@ -80,9 +84,14 @@ const EditProjectPage = () => {
   // Status options
   const statusOptions = [
     { value: 'active', label: 'Active' },
+    { value: 'on_hold', label: 'On Hold' },
     { value: 'completed', label: 'Completed' },
-    { value: 'on-hold', label: 'On Hold' },
     { value: 'cancelled', label: 'Cancelled' },
+  ];
+
+  const billingTypeOptions = [
+    { value: 'Hourly', label: 'Hourly Rate' },
+    { value: 'Fixed', label: 'Fixed Price' },
   ];
 
   const clientOptions = clients.map(client => ({
@@ -109,7 +118,14 @@ const EditProjectPage = () => {
     const newErrors = {};
     if (!formData.projectTitle.trim()) newErrors.projectTitle = 'Project title is required';
     if (!formData.client) newErrors.client = 'Please select a client';
-    if (!formData.hourlyRate || formData.hourlyRate <= 0) newErrors.hourlyRate = 'Valid hourly rate is required';
+
+    if (formData.billingType === 'Hourly') {
+      if (!formData.hourlyRate || Number(formData.hourlyRate) <= 0) {
+        newErrors.hourlyRate = 'Valid hourly rate is required';
+      }
+    } else if (!formData.fixedPrice || Number(formData.fixedPrice) <= 0) {
+      newErrors.fixedPrice = 'Valid fixed price is required';
+    }
     
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -123,7 +139,9 @@ const EditProjectPage = () => {
       const projectData = {
         title: formData.projectTitle,
         clientId: formData.client,
-        hourlyRate: parseFloat(formData.hourlyRate),
+        billingType: formData.billingType,
+        hourlyRate: formData.billingType === 'Hourly' ? parseFloat(formData.hourlyRate) : undefined,
+        fixedPrice: formData.billingType === 'Fixed' ? parseFloat(formData.fixedPrice) : undefined,
         startDate: formData.startDate,
         deadline: formData.dueDate,
         status: formData.status,
@@ -226,18 +244,43 @@ const EditProjectPage = () => {
                 </button>
               </div>
 
-              {/* Hourly Rate */}
-              <Input
-                label="Hourly Rate"
-                name="hourlyRate"
-                type="number"
-                placeholder="0.00"
-                value={formData.hourlyRate}
+              {/* Billing Type */}
+              <Select
+                label="Billing Type"
+                name="billingType"
+                value={formData.billingType}
                 onChange={handleChange}
-                error={errors.hourlyRate}
-                helperText="Enter your billing rate per hour"
+                options={billingTypeOptions}
+                placeholder="Select billing type"
                 required
               />
+
+              {/* Hourly Rate / Fixed Price */}
+              {formData.billingType === 'Hourly' ? (
+                <Input
+                  label="Hourly Rate"
+                  name="hourlyRate"
+                  type="number"
+                  placeholder="0.00"
+                  value={formData.hourlyRate}
+                  onChange={handleChange}
+                  error={errors.hourlyRate}
+                  helperText="Enter your billing rate per hour"
+                  required
+                />
+              ) : (
+                <Input
+                  label="Fixed Price"
+                  name="fixedPrice"
+                  type="number"
+                  placeholder="0.00"
+                  value={formData.fixedPrice}
+                  onChange={handleChange}
+                  error={errors.fixedPrice}
+                  helperText="Total price for the project"
+                  required
+                />
+              )}
 
               {/* Date Fields - Grid Layout */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

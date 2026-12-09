@@ -53,7 +53,11 @@ const InvoicesListPage = () => {
   ).length;
   const outstandingAmount = invoices
     .filter((inv) => inv.status !== "paid" && inv.status !== "Paid")
-    .reduce((sum, inv) => sum + (inv.amount || inv.totalAmount || 0), 0);
+    .reduce((sum, inv) => {
+      const total = inv.totalAmount || inv.amount || 0;
+      const paid = inv.amountPaid || 0;
+      return sum + Math.max(0, total - paid);
+    }, 0);
 
   // Filter invoices
   const filteredInvoices = invoices.filter((invoice) => {
@@ -71,21 +75,17 @@ const InvoicesListPage = () => {
   // Status badge component
   const StatusBadge = ({ status }) => {
     const statusConfig = {
-      paid: {
-        label: "Paid",
-        classes: "neu-badge-success",
-      },
-      unpaid: {
-        label: "Unpaid",
-        classes: "neu-badge-warning",
-      },
-      overdue: {
-        label: "Overdue",
-        classes: "neu-badge-danger",
-      },
+      paid: { label: "Paid", classes: "neu-badge-success" },
+      partial: { label: "Partial", classes: "neu-badge-warning" },
+      sent: { label: "Sent", classes: "neu-badge-warning" },
+      viewed: { label: "Viewed", classes: "neu-badge-warning" },
+      draft: { label: "Draft", classes: "neu-badge" },
+      overdue: { label: "Overdue", classes: "neu-badge-danger" },
+      cancelled: { label: "Cancelled", classes: "neu-badge-danger" },
     };
 
-    const config = statusConfig[status] || statusConfig.unpaid;
+    const key = (status || "draft").toLowerCase();
+    const config = statusConfig[key] || statusConfig.draft;
 
     return (
       <span className={config.classes}>
@@ -147,9 +147,13 @@ const InvoicesListPage = () => {
             className="neu-input px-4"
           >
             <option value="all">All Status</option>
+            <option value="draft">Draft</option>
+            <option value="sent">Sent</option>
+            <option value="viewed">Viewed</option>
+            <option value="partial">Partial</option>
             <option value="paid">Paid</option>
-            <option value="unpaid">Unpaid</option>
             <option value="overdue">Overdue</option>
+            <option value="cancelled">Cancelled</option>
           </select>
 
           {/* Sort By */}

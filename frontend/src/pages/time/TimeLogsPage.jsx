@@ -79,7 +79,7 @@ const TimeLogsPage = () => {
           icon={Calendar}
           title="This Month"
           value={stats.thisMonth}
-          subtitle="December 2025"
+          subtitle={new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
           iconBg="#22c55e"
         />
         <StatCard

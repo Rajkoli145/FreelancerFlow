@@ -23,7 +23,11 @@ const EditClientPage = () => {
     email: '',
     company: '',
     phone: '',
-    address: '',
+    street: '',
+    city: '',
+    state: '',
+    zipCode: '',
+    country: 'India',
     currency: 'INR',
     notes: '',
   });
@@ -39,12 +43,17 @@ const EditClientPage = () => {
         const response = await getClientById(id);
         const client = response.data || response;
         
+        const billingAddress = client.billingAddress || {};
         setFormData({
           name: client.name || '',
           email: client.email || '',
           company: client.company || '',
           phone: client.phone || '',
-          address: client.address || '',
+          street: billingAddress.street || '',
+          city: billingAddress.city || '',
+          state: billingAddress.state || '',
+          zipCode: billingAddress.zipCode || '',
+          country: billingAddress.country || 'India',
           currency: client.currency || 'INR',
           notes: client.notes || '',
         });
@@ -104,8 +113,13 @@ const EditClientPage = () => {
       setSaving(true);
       setError(null);
 
-      // Call API
-      await updateClient(id, formData);
+      // The API stores the address as a nested billingAddress object; sending a
+      // flat `address` string was silently discarded by Mongoose strict mode.
+      const { street, city, state, zipCode, country, ...rest } = formData;
+      await updateClient(id, {
+        ...rest,
+        billingAddress: { street, city, state, zipCode, country },
+      });
 
       setSuccess(true);
       
@@ -259,26 +273,56 @@ const EditClientPage = () => {
             <p className="mt-1.5 text-sm neu-text-light">Optional contact number</p>
           </div>
 
-          {/* Address */}
-          <div>
-            <label className="block text-sm font-medium neu-text mb-2">Address</label>
-            <textarea
-              name="address"
-              placeholder="Street address, city, state, ZIP code..."
-              value={formData.address}
-              onChange={handleChange}
-              rows={3}
-              disabled={saving || success || deleting}
-              className="neu-input w-full resize-none"
-              style={{
-                backgroundColor: '#eef1f6',
-                boxShadow: 'inset 3px 3px 6px #c9ced6, inset -3px -3px 6px #ffffff',
-                border: 'none',
-                outline: 'none',
-                color: '#374151'
-              }}
-            />
-            <p className="mt-1.5 text-sm neu-text-light">Client's billing address (optional)</p>
+          {/* Billing Address */}
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium neu-text mb-2">Street Address</label>
+              <NeuInput
+                name="street"
+                type="text"
+                placeholder="Street address"
+                value={formData.street}
+                onChange={handleChange}
+                disabled={saving || success || deleting}
+              />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <NeuInput
+                name="city"
+                type="text"
+                placeholder="City"
+                value={formData.city}
+                onChange={handleChange}
+                disabled={saving || success || deleting}
+              />
+              <NeuInput
+                name="state"
+                type="text"
+                placeholder="State"
+                value={formData.state}
+                onChange={handleChange}
+                disabled={saving || success || deleting}
+              />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <NeuInput
+                name="zipCode"
+                type="text"
+                placeholder="ZIP / Postal code"
+                value={formData.zipCode}
+                onChange={handleChange}
+                disabled={saving || success || deleting}
+              />
+              <NeuInput
+                name="country"
+                type="text"
+                placeholder="Country"
+                value={formData.country}
+                onChange={handleChange}
+                disabled={saving || success || deleting}
+              />
+            </div>
+            <p className="text-sm neu-text-light">Client's billing address (optional)</p>
           </div>
 
           {/* Currency */}

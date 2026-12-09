@@ -13,6 +13,7 @@ export default function Select({
   required = false,
   disabled = false,
   className = '',
+  children,
 }) {
   return (
     <div className={className}>
@@ -54,6 +55,7 @@ export default function Select({
               {option.label}
             </option>
           ))}
+          {children}
         </select>
         
         <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">

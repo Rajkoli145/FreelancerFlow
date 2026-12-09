@@ -67,7 +67,8 @@ const InvoiceDetailsPage = () => {
     try {
       setLoadingPayments(true);
       const response = await getInvoicePayments(id);
-      setPayments(response.data?.payments || []);
+      // API returns { success, data: [...payments], summary }.
+      setPayments(Array.isArray(response.data) ? response.data : []);
     } catch (err) {
       console.error('Error fetching payments:', err);
     } finally {

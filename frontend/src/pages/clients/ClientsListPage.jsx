@@ -143,9 +143,8 @@ const ClientsListPage = () => {
             className="neu-input px-4"
           >
             <option value="all">All Status</option>
-            <option value="paid">Paid</option>
-            <option value="pending">Pending</option>
-            <option value="overdue">Overdue</option>
+            <option value="Active">Active</option>
+            <option value="Archived">Archived</option>
           </select>
         </div>
       </div>
