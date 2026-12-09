@@ -10,7 +10,18 @@ const { createNotification } = require("./notificationController");
 // Create Invoice
 exports.createInvoice = async (req, res) => {
   try {
-    const { clientId, projectId, items, dueDate, taxRate, discountAmount, notes } = req.body;
+    const {
+      clientId,
+      projectId,
+      items,
+      issueDate,
+      dueDate,
+      taxRate,
+      discountAmount,
+      lateFeeRate,
+      lateFeeType,
+      notes
+    } = req.body;
 
     // Validate client exists
     const client = await Client.findOne({ _id: clientId, userId: req.user._id });
@@ -127,7 +138,10 @@ exports.createInvoice = async (req, res) => {
       totalAmount,
       amountPaid: 0,
       currency: client.currency || 'INR',
+      issueDate: issueDate || new Date(),
       dueDate: dueDate || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days default
+      lateFeeRate: lateFeeRate || 0,
+      lateFeeType: lateFeeType === 'fixed' ? 'fixed' : 'percentage',
       invoiceNumber,
       notes,
       status: 'draft'
@@ -164,7 +178,14 @@ exports.createInvoice = async (req, res) => {
 // Get all invoices
 exports.getInvoices = async (req, res) => {
   try {
-    const invoices = await Invoice.find({ userId: req.user._id })
+    const { clientId, projectId, status } = req.query;
+
+    const filter = { userId: req.user._id };
+    if (clientId) filter.clientId = clientId;
+    if (projectId) filter.projectId = projectId;
+    if (status) filter.status = String(status).toLowerCase();
+
+    const invoices = await Invoice.find(filter)
       .populate('clientId', 'name email company')
       .populate('projectId', 'title')
       .sort({ createdAt: -1 });
@@ -228,17 +249,18 @@ exports.getInvoiceById = async (req, res) => {
 // Mark invoice paid manually
 exports.markAsPaid = async (req, res) => {
   try {
-    const invoice = await Invoice.findById(req.params.id);
+    // Scope the lookup to the authenticated user so other users' invoices
+    // cannot be located (or modified) by guessing an id.
+    const invoice = await Invoice.findOne({
+      _id: req.params.id,
+      userId: req.user._id
+    });
 
     if (!invoice)
       return res.status(404).json({ success: false, error: "Invoice not found" });
 
-    // Authorization check - verify invoice belongs to authenticated user
-    if (invoice.userId.toString() !== req.user.id.toString()) {
-      return res.status(403).json({ success: false, error: "Not authorized to modify this invoice" });
-    }
-
-    invoice.status = "paid";
+    // Marking as paid means the full balance was settled.
+    invoice.amountPaid = invoice.totalAmount;
     await invoice.save();
 
     res.json({ success: true, data: invoice });
@@ -248,6 +270,21 @@ exports.markAsPaid = async (req, res) => {
   }
 };
 
+
+// Fields a client may update on an existing invoice. Ownership, totals and
+// payment bookkeeping are intentionally excluded so they cannot be forged.
+const UPDATABLE_INVOICE_FIELDS = [
+  'items',
+  'issueDate',
+  'dueDate',
+  'taxRate',
+  'discountAmount',
+  'lateFeeRate',
+  'lateFeeType',
+  'notes',
+  'status',
+  'currency'
+];
 
 // Update invoice
 exports.updateInvoice = async (req, res) => {
@@ -261,8 +298,21 @@ exports.updateInvoice = async (req, res) => {
       return res.status(404).json({ success: false, error: "Invoice not found" });
     }
 
-    // Update invoice fields
-    Object.assign(invoice, req.body);
+    UPDATABLE_INVOICE_FIELDS.forEach((field) => {
+      if (req.body[field] !== undefined) {
+        invoice[field] = req.body[field];
+      }
+    });
+
+    // Keep the stored subtotal in sync with the (possibly new) line items.
+    if (Array.isArray(req.body.items)) {
+      invoice.subtotal = invoice.items.reduce((sum, item) => {
+        const quantity = Number(item.quantity) || 0;
+        const rate = Number(item.rate) || 0;
+        return sum + (item.amount !== undefined ? Number(item.amount) : quantity * rate);
+      }, 0);
+    }
+
     await invoice.save();
 
     res.json({ success: true, data: invoice });
@@ -296,19 +346,20 @@ exports.deleteInvoice = async (req, res) => {
 // Generate PDF
 exports.downloadInvoice = async (req, res) => {
   try {
-    const invoice = await Invoice.findById(req.params.id);
+    // Scope to the authenticated user: an id alone must not grant access.
+    const invoice = await Invoice.findOne({
+      _id: req.params.id,
+      userId: req.user._id
+    });
     if (!invoice) return res.status(404).json({ success: false, error: "Invoice not found" });
 
     const client = await Client.findById(invoice.clientId);
-    const project = await Project.findById(invoice.projectId);
-
     if (!client) {
       return res.status(404).json({ success: false, error: "Client not found for this invoice" });
     }
 
-    if (!project) {
-      return res.status(404).json({ success: false, error: "Project not found for this invoice" });
-    }
+    // A project is optional on invoices; only load it when one is linked.
+    const project = invoice.projectId ? await Project.findById(invoice.projectId) : null;
 
     const filePath = await generateInvoicePDF(invoice, client, project);
 

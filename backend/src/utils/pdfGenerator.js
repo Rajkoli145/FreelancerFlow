@@ -27,11 +27,13 @@ const generateInvoicePDF = async (invoice, client, project) => {
       if (client.company) doc.text(`Company: ${client.company}`);
       doc.moveDown();
 
-      // Project Info
-      doc.fontSize(12).text('Project:', { underline: true });
-      doc.fontSize(10).text(`Title: ${project.title}`);
-      doc.text(`Billing Type: ${project.billingType}`);
-      doc.moveDown();
+      // Project Info (optional — invoices may contain manual line items only)
+      if (project) {
+        doc.fontSize(12).text('Project:', { underline: true });
+        doc.fontSize(10).text(`Title: ${project.title}`);
+        doc.text(`Billing Type: ${project.billingType}`);
+        doc.moveDown();
+      }
 
       // Items Table Header
       doc.fontSize(12).text('Line Items', { underline: true });

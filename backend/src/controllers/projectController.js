@@ -27,10 +27,52 @@ exports.createProject = catchAsync(async (req, res) => {
     res.status(201).json({ success: true, data: project });
 });
 
+// Escape user input before using it inside a RegExp, otherwise a crafted
+// search term becomes a regular expression (ReDoS / unexpected matches).
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 exports.getProjects = catchAsync(async (req, res) => {
-    const projects = await Project.find({ userId: req.user._id })
-        .populate('clientId', 'name email company');
-    res.json({ success: true, data: projects });
+    const { search, client, clientId, status, page, limit } = req.query;
+
+    const filter = { userId: req.user._id };
+
+    const clientFilter = client || clientId;
+    if (clientFilter) {
+        filter.clientId = clientFilter;
+    }
+
+    if (status) {
+        // Accept both 'on hold' / 'on-hold' and the stored 'on_hold'.
+        filter.status = String(status).toLowerCase().trim().replace(/[-\s]+/g, '_');
+    }
+
+    if (search) {
+        filter.title = { $regex: escapeRegex(String(search)), $options: 'i' };
+    }
+
+    const total = await Project.countDocuments(filter);
+
+    let query = Project.find(filter)
+        .populate('clientId', 'name email company')
+        .sort({ createdAt: -1 });
+
+    const pageNumber = parseInt(page, 10);
+    const pageSize = parseInt(limit, 10);
+
+    if (pageSize > 0) {
+        const safePage = pageNumber > 0 ? pageNumber : 1;
+        query = query.skip((safePage - 1) * pageSize).limit(pageSize);
+    }
+
+    const projects = await query;
+
+    res.json({
+        success: true,
+        data: projects,
+        total,
+        page: pageNumber > 0 ? pageNumber : 1,
+        totalPages: pageSize > 0 ? Math.max(1, Math.ceil(total / pageSize)) : 1
+    });
 });
 
 exports.getProjectById = catchAsync(async (req, res) => {

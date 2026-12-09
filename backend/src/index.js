@@ -1,8 +1,6 @@
 const express = require("express");
 const cors = require('cors');
 const helmet = require('helmet');
-const mongoSanitize = require('express-mongo-sanitize');
-const xss = require('xss-clean');
 const hpp = require('hpp');
 const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
@@ -29,6 +27,7 @@ const adminRoutes = require('./routes/adminRoutes');
 
 // Import middleware
 const { errorHandler, notFound } = require('./middleware/errorMiddleware');
+const { sanitizeRequest } = require('./middleware/sanitizeMiddleware');
 
 const app = express();
 
@@ -56,12 +55,14 @@ app.use(helmet({
   },
 }));
 
-// CORS - whitelist only trusted origins
+// CORS - whitelist only trusted origins. FRONTEND_URL is included so a
+// deployment pointed at a different origin still works without code changes.
 const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:5174',
-  'https://freelancer-flow-seven.vercel.app'
-];
+  'https://freelancer-flow-seven.vercel.app',
+  config.frontendUrl,
+].filter(Boolean);
 
 app.use(cors({
   origin: function (origin, callback) {
@@ -125,14 +126,9 @@ app.use(cookieParser());
 
 // ========== 5. DATA SANITIZATION ==========
 
-// Data sanitization against NoSQL query injection
+// Data sanitization against NoSQL query injection and XSS
 if (config.nodeEnv !== 'test') {
-  app.use(mongoSanitize());
-}
-
-// Data sanitization against XSS
-if (config.nodeEnv !== 'test') {
-  app.use(xss());
+  app.use(sanitizeRequest);
 }
 
 // Prevent HTTP Parameter Pollution
