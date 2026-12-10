@@ -73,10 +73,10 @@
     inset -3px -3px 6px var(--neu-light);
 }
 
-/* Neumorphic Button Primary */
+/* Neumorphic Button Primary (landing lime) */
 .neu-button-primary {
-  background: var(--neu-primary);
-  color: white;
+  background: #9fe270;
+  color: #121511;
   border: none;
   border-radius: 12px;
   padding: 0.75rem 1.5rem;
@@ -89,12 +89,14 @@
 }
 
 .neu-button-primary:hover {
+  background: #8fd85d;
   box-shadow: 
     3px 3px 6px var(--neu-dark),
     -3px -3px 6px var(--neu-light);
 }
 
 .neu-button-primary:active {
+  background: #7fcb4c;
   box-shadow: 
     inset 3px 3px 6px rgba(0,0,0,0.2),
     inset -3px -3px 6px rgba(255,255,255,0.05);
