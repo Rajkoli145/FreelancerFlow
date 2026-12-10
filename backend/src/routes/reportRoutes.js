@@ -7,7 +7,9 @@ const {
   getClientReport,
   getProjectReport,
   getTaxReport
-} = require('../controllers/reportController');
+} = process.env.DATA_STORE === 'firestore'
+  ? require('../firestore/reportController')
+  : require('../controllers/reportController');
 
 router.get('/financial', protect, getFinancialReport);
 router.get('/time', protect, getTimeReport);
