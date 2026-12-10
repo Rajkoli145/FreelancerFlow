@@ -1,71 +1,76 @@
-const express = require("express");
+const express = require('express');
 const router = express.Router();
-const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
-const Invoice = require("../models/Invoice");
-const Payment = require("../models/Payment");
+const logger = require('../utils/logger');
+const { getFirestore } = require('../config/firestore');
+const { applyPayment } = require('../firestore/paymentController');
 
-router.post("/", async (req, res) => {
-  const payload = req.body;
-  const sig = req.headers["stripe-signature"];
+// Stripe signs the exact request bytes, so this route is mounted before the
+// JSON body parser and receives a raw Buffer.
+router.post('/', express.raw({ type: 'application/json' }), async (req, res) => {
+  const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+  const signature = req.headers['stripe-signature'];
 
   let event;
-
   try {
     event = stripe.webhooks.constructEvent(
-      payload,
-      sig,
-      process.env.STRIPE_WEBHOOK_SECRET
+      req.body,
+      signature,
+      process.env.STRIPE_WEBHOOK_SECRET,
     );
-  } catch (err) {
-    console.log("Webhook signature verification failed.");
-    return res.status(400).send(`Webhook Error: ${err.message}`);
+  } catch (error) {
+    logger.warn(`Stripe webhook signature verification failed: ${error.message}`);
+    return res.status(400).send(`Webhook Error: ${error.message}`);
   }
 
-  // Payment Successful Event
-  if (event.type === "payment_intent.succeeded") {
-    const paymentIntent = event.data.object;
-    const invoiceId = paymentIntent.metadata.invoiceId;
+  if (event.type !== 'payment_intent.succeeded') {
+    return res.json({ received: true });
+  }
 
-    console.log("Payment Success for Invoice:", invoiceId);
+  const paymentIntent = event.data.object;
+  const invoiceId = paymentIntent.metadata?.invoiceId;
+  if (!invoiceId) {
+    logger.warn(`Stripe payment ${paymentIntent.id} has no invoiceId metadata`);
+    return res.status(400).json({ error: 'Missing invoiceId metadata' });
+  }
 
-    try {
-      // Find the invoice
-      const invoice = await Invoice.findById(invoiceId);
-      
-      if (!invoice) {
-        console.error("Invoice not found:", invoiceId);
-        return res.status(404).json({ error: "Invoice not found" });
-      }
-
-      // Create payment record
-      const payment = await Payment.create({
-        userId: invoice.userId,
-        invoiceId: invoice._id,
-        amount: paymentIntent.amount / 100, // Stripe uses cents
-        paymentDate: new Date(),
-        paymentMethod: "credit_card",
-        referenceNumber: paymentIntent.id,
-        stripePaymentIntentId: paymentIntent.id,
-        notes: "Payment via Stripe"
-      });
-
-      // Update invoice amountPaid (status will auto-update via pre-save hook)
-      invoice.amountPaid += payment.amount;
-      await invoice.save();
-
-      console.log("Payment recorded and invoice updated:", {
-        paymentId: payment._id,
-        invoiceStatus: invoice.status,
-        amountPaid: invoice.amountPaid
-      });
-
-    } catch (error) {
-      console.error("Error processing payment:", error);
-      return res.status(500).json({ error: error.message });
+  try {
+    const db = getFirestore();
+    const invoiceSnapshot = await db.collection('invoices').doc(String(invoiceId)).get();
+    if (!invoiceSnapshot.exists) {
+      return res.status(404).json({ error: 'Invoice not found' });
     }
-  }
+    const invoice = invoiceSnapshot.data();
 
-  res.json({ received: true });
+    // Stripe retries webhooks; recording the same payment intent twice would
+    // double count it, so an existing record short-circuits the event.
+    const existing = await db.collection('payments')
+      .where('stripePaymentIntentId', '==', paymentIntent.id)
+      .limit(1)
+      .get();
+    if (!existing.empty) {
+      return res.json({ received: true, duplicate: true });
+    }
+
+    const { payment, invoice: updated } = await applyPayment({
+      userId: invoice.userId,
+      invoiceId: invoiceSnapshot.id,
+      amount: paymentIntent.amount / 100,
+      paymentDate: new Date(),
+      paymentMethod: 'credit_card',
+      referenceNumber: paymentIntent.id,
+      notes: 'Payment via Stripe',
+      stripePaymentIntentId: paymentIntent.id,
+    });
+
+    logger.info(`Stripe payment recorded for invoice ${invoiceId}`, {
+      paymentId: payment._id,
+      status: updated.status,
+    });
+    return res.json({ received: true });
+  } catch (error) {
+    logger.error(`Stripe webhook payment failed: ${error.message}`);
+    return res.status(500).json({ error: error.message });
+  }
 });
 
 module.exports = router;
