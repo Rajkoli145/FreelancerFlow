@@ -1,25 +1,19 @@
-# Firebase and Vercel migration
+# Firebase and Vercel setup
 
-## Current state
+The new Firebase project starts with empty Authentication and Firestore data. The old MongoDB database and Render service are not needed after cutover.
 
-- The React frontend is the Vercel project `freelancer-flow` (root directory `frontend/`).
-- The Vercel project `freelancer-flow-api` exists but is not connected or deployed yet.
-- The running backend still uses MongoDB and its own JWTs. `VITE_FIREBASE_EMAIL_AUTH` defaults to `false` so existing email login keeps working while accounts are imported.
-- The Firebase CLI login on this machine needs reauthentication. No live MongoDB data has been copied.
+## Hosting
 
-## Required configuration
+- Frontend: existing Vercel project `freelancer-flow`, root directory `frontend/`.
+- API: new Vercel project `freelancer-flow-api`, root directory `backend/`.
+- The frontend API setting must be `VITE_API_URL=https://<api-project-domain>/api`.
 
-1. Confirm which Firebase project will hold Authentication and Firestore. Enable Email/Password, Google, and GitHub in Firebase Authentication. Add the Vercel frontend domain to authorized domains. Set the GitHub OAuth callback to the Firebase handler URL shown in the console.
-2. Configure the frontend Vercel project with `VITE_FIREBASE_*` from the Firebase web app and, after backend deployment, `VITE_API_URL=https://<backend-domain>/api`. The web config is public application configuration; never put a service-account private key in the frontend.
-3. Configure the backend Vercel project with `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY`. During the compatibility phase it also needs `MONGO_URI`, `JWT_SECRET`, and `FRONTEND_URL`. Keep the backend secret values in Vercel environment variables.
+## Firebase
 
-## Data transition
+1. Create a Firebase project and register a web app.
+2. Enable Email/Password, Google, and GitHub under Authentication > Sign-in method. Add the Vercel frontend domain under authorized domains. For GitHub, create an OAuth app and use the Firebase callback URL shown in the provider settings.
+3. Create a Firestore database. Use server-only access for app records; the Express API will verify Firebase ID tokens before reading or writing them.
+4. Set the frontend `VITE_FIREBASE_*` variables from the web app config. Set `VITE_FIREBASE_EMAIL_AUTH=true` only after the API is deployed and verified.
+5. Set the API project's `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` from a service account. Keep the private key in Vercel environment variables, never in Git or the frontend.
 
-1. Export a MongoDB backup and record collection counts.
-2. With source MongoDB and target Firebase credentials in `backend/.env`, run `node scripts/migrateMongoToFirestore.js` to inspect counts. It writes nothing by default.
-3. Run the same command with `--apply` to copy records. It preserves MongoDB document IDs, converts references to strings, imports bcrypt email accounts to Firebase Auth, and never overwrites existing Firebase accounts or Firestore documents. MongoDB remains untouched.
-4. Run with `--verify` to check each source document exists in Firestore and every source user has a matching Firebase Auth account. Investigate any mismatch before switching the API.
-5. Replace all MongoDB model queries and aggregations in the Express controllers with Firestore operations, then run API tests against the Firestore emulator. Only then deploy the backend to Vercel and change the frontend API URL.
-6. Enable `VITE_FIREBASE_EMAIL_AUTH=true` only after account import and backend verification. Redeploy the frontend to apply the setting.
-
-Rollback is to restore the previous frontend deployment and `VITE_API_URL`, turn off `VITE_FIREBASE_EMAIL_AUTH`, and continue using MongoDB. Do not delete the MongoDB database or old backend until the new API and migrated data are verified in production.
+The current MongoDB controllers are still being replaced by Firestore code. Do not switch `VITE_API_URL` or enable Firebase email login until those API routes and deployment checks pass.
