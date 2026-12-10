@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // App data is accessed only through the authenticated Express API.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
