@@ -17,6 +17,19 @@ const fromSnapshot = (snapshot) => snapshot.exists
 
 const documentId = () => randomBytes(12).toString('hex');
 
+// Firestore rejects undefined field values. Request bodies routinely omit
+// optional fields, so they are dropped before writing (including in nested
+// line items) instead of failing the whole write.
+const compact = (value) => {
+  if (Array.isArray(value)) return value.map(compact);
+  if (value && typeof value === 'object' && value.constructor === Object) {
+    return Object.fromEntries(Object.entries(value)
+      .filter(([, item]) => item !== undefined)
+      .map(([key, item]) => [key, compact(item)]));
+  }
+  return value;
+};
+
 const getOwned = async (collection, id, userId) => {
   const snapshot = await getFirestore().collection(collection).doc(id).get();
   const document = fromSnapshot(snapshot);
@@ -31,7 +44,7 @@ const listOwned = async (collection, userId) => {
 const createOwned = async (collection, userId, data) => {
   const id = documentId();
   const now = new Date();
-  const document = { ...data, userId, createdAt: now, updatedAt: now };
+  const document = compact({ ...data, userId, createdAt: now, updatedAt: now });
   await getFirestore().collection(collection).doc(id).create(document);
   return { ...document, _id: id, id };
 };
@@ -42,7 +55,7 @@ const updateOwned = async (collection, id, userId, changes) => {
   return db.runTransaction(async (transaction) => {
     const current = fromSnapshot(await transaction.get(ref));
     if (!current || current.userId !== userId) return null;
-    const update = { ...changes, updatedAt: new Date() };
+    const update = compact({ ...changes, updatedAt: new Date() });
     delete update._id;
     delete update.id;
     delete update.userId;
@@ -67,6 +80,7 @@ module.exports = {
   toPlain,
   fromSnapshot,
   documentId,
+  compact,
   getOwned,
   listOwned,
   createOwned,

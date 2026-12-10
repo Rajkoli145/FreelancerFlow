@@ -24,7 +24,8 @@
     "test:integration": "jest --testPathPattern=integration",
     "test:ci": "jest --coverage --ci --maxWorkers=2",
     "lint": "eslint src/**/*.js",
-    "lint:fix": "eslint src/**/*.js --fix"
+    "lint:fix": "eslint src/**/*.js --fix",
+    "test:firestore": "firebase --config ../firebase.json --project demo-freelancerflow emulators:exec --only firestore \"jest --testPathPatterns=firestoreApi --coverage=false\""
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -42,6 +43,7 @@
     "mongoose": "^9.0.1",
     "morgan": "^1.10.1",
     "pdfkit": "^0.17.2",
+    "stripe": "^20.4.1",
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^5.0.1",
     "winston": "^3.19.0",

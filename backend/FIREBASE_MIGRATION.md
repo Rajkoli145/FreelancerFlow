@@ -17,3 +17,18 @@ Use the existing Firebase project `freelancerflow-46e27` and its registered web 
 5. Set the API project's `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` from a service account. Keep the private key in Vercel environment variables, never in Git or the frontend.
 
 The current MongoDB controllers are still being replaced by Firestore code. Do not switch `VITE_API_URL` or enable Firebase email login until those API routes and deployment checks pass.
+
+## Migration status
+
+- The API is deployed to Vercel at `https://freelancer-flow-api.vercel.app` with
+  `DATA_STORE=firestore`; `backend/` is the project root directory and
+  `backend/vercel.json` rewrites every path to the Express handler.
+- Invoices, payments (including Stripe webhooks), reports and PDF downloads run
+  on Firestore. Stripe events are idempotent per payment intent.
+- The frontend production deployment uses `VITE_API_URL=https://freelancer-flow-api.vercel.app/api`,
+  the existing Firebase web config, and `VITE_FIREBASE_EMAIL_AUTH=true`.
+- Verified on production: Firebase email sign-in, client/project/time-log
+  creation, invoice generation from unbilled hours, PDF download, partial and
+  full payments, overpayment rejection, dashboard, and all five reports.
+- `npm run test:firestore` in `backend/` runs the Firestore integration suite
+  against the local emulator.

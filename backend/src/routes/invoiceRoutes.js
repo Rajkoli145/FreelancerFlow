@@ -11,7 +11,9 @@ const {
   markAsPaid,
   downloadInvoice,
   getInvoiceStats
-} = require("../controllers/invoiceController");
+} = process.env.DATA_STORE === 'firestore'
+  ? require('../firestore/invoiceController')
+  : require('../controllers/invoiceController');
 
 // Create a new invoice
 router.post("/", protect, createInvoice);

@@ -7,7 +7,9 @@ const {
   getPaymentById,
   deletePayment,
   getInvoicePayments
-} = require("../controllers/paymentController");
+} = process.env.DATA_STORE === 'firestore'
+  ? require('../firestore/paymentController')
+  : require('../controllers/paymentController');
 
 // Create a new payment
 router.post("/", protect, createPayment);
