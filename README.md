@@ -378,7 +378,7 @@ For deployed login and registration, set `VITE_API_URL` in the Vercel frontend p
 
 For Google and GitHub sign-in, register a web app in Firebase and copy its web config into the frontend deployment variables listed in `frontend/.env.example` (`VITE_FIREBASE_*`). Enable the Google and GitHub providers in Firebase Authentication and add the frontend deployment domain under authorized domains. GitHub also needs an OAuth app whose callback URL is the Firebase auth handler shown in the Firebase console. On the backend, set `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` from a Firebase service account. Keep the private key only in the backend environment. The Firebase project ID must match on both sides. Redeploy the frontend after changing Vite environment variables.
 
-See [backend/DEPLOYMENT.md](backend/DEPLOYMENT.md) for detailed instructions covering Heroku, Railway, AWS, and Docker.
+See [backend/FIREBASE_MIGRATION.md](backend/FIREBASE_MIGRATION.md) for the staged Firebase and Vercel transition.
 
 ---
 

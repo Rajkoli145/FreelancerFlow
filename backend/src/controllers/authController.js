@@ -49,7 +49,7 @@ const login = catchAsync(async (req, res, next) => {
   const { email, password } = req.body;
 
   const user = await User.findOne({ email });
-  if (!user) {
+  if (!user || !user.passwordHash) {
     throw new AuthenticationError("Invalid credentials");
   }
 
@@ -124,6 +124,9 @@ const updatePassword = catchAsync(async (req, res, next) => {
   const user = await User.findById(userId);
   if (!user) {
     throw new AppError("User not found", 404);
+  }
+  if (!user.passwordHash) {
+    throw new AuthenticationError('Change this password through Firebase Authentication');
   }
 
   const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);

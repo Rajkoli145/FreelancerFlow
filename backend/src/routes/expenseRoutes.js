@@ -8,7 +8,9 @@ const {
   updateExpense,
   deleteExpense,
   getExpenseStats
-} = require('../controllers/expenseController');
+} = process.env.DATA_STORE === 'firestore'
+  ? require('../firestore/expenseController')
+  : require('../controllers/expenseController');
 
 // Stats route (must be before /:id)
 router.get('/stats', protect, getExpenseStats);

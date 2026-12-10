@@ -3,6 +3,8 @@ const User = require('../models/user');
 const { jwtSecret } = require('../config/config');
 const { AuthenticationError } = require('../utils/errors');
 const { catchAsync } = require('./errorMiddleware');
+const { getFirestore } = require('../config/firestore');
+const config = require('../config/config');
 
 const protect = catchAsync(async (req, res, next) => {
   let token;
@@ -22,7 +24,12 @@ const protect = catchAsync(async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, jwtSecret);
-    req.user = await User.findById(decoded.id).select('-passwordHash');
+    if (config.dataStore === 'firestore') {
+      const snapshot = await getFirestore().collection('users').doc(String(decoded.id)).get();
+      req.user = snapshot.exists ? { ...snapshot.data(), _id: snapshot.id, id: snapshot.id } : null;
+    } else {
+      req.user = await User.findById(decoded.id).select('-passwordHash');
+    }
     if (!req.user) {
       throw new AuthenticationError('Not authorized, user not found');
     }

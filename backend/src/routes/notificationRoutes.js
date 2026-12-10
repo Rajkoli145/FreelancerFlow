@@ -5,7 +5,9 @@ const {
   getNotifications,
   markAsRead,
   markAllAsRead
-} = require('../controllers/notificationController');
+} = process.env.DATA_STORE === 'firestore'
+  ? require('../firestore/notificationController')
+  : require('../controllers/notificationController');
 
 // Get all notifications
 router.get('/', protect, getNotifications);

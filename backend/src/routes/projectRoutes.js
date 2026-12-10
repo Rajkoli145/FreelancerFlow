@@ -10,7 +10,9 @@ const {
   deleteProject,
   getProjectStats,
   getProjectStatsById
-} = require('../controllers/projectController');
+} = process.env.DATA_STORE === 'firestore'
+  ? require('../firestore/projectController')
+  : require('../controllers/projectController');
 
 // Get project statistics (must be before /:id route)
 router.get('/stats', protect, getProjectStats);

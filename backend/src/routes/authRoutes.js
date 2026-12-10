@@ -1,7 +1,19 @@
 const express = require("express");
 const router = express.Router();
-const { signup, login, getMe, updateProfile, updatePassword } = require('../controllers/authController');
-const { firebaseAuth } = require('../controllers/firebaseAuthController');
+const config = require('../config/config');
+const legacyAuth = require('../controllers/authController');
+const legacyFirebaseAuth = require('../controllers/firebaseAuthController');
+const firestoreAuth = config.dataStore === 'firestore' ? require('../firestore/authController') : null;
+const { signup, login, getMe, updateProfile, updatePassword } = firestoreAuth
+  ? {
+    signup: firestoreAuth.emailPasswordMoved,
+    login: firestoreAuth.emailPasswordMoved,
+    getMe: firestoreAuth.getMe,
+    updateProfile: firestoreAuth.updateProfile,
+    updatePassword: firestoreAuth.emailPasswordMoved,
+  }
+  : legacyAuth;
+const firebaseAuth = firestoreAuth ? firestoreAuth.firebaseAuth : legacyFirebaseAuth.firebaseAuth;
 const { protect } = require('../middleware/authMiddleware');
 const { validate } = require('../middleware/validateMiddleware');
 

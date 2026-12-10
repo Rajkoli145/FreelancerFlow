@@ -36,7 +36,7 @@ app.set('trust proxy', 1);
 
 // ========== 1. CONNECT TO DATABASE & EXTERNAL SERVICES ==========
 if (config.nodeEnv !== 'test') {
-  connectDB();
+  if (config.dataStore === 'mongodb') connectDB();
   initializeFirebase();
 }
 
