@@ -10,7 +10,9 @@ const {
   deleteClient,
   getClientStats,
   getAllClientsStats
-} = require("../controllers/clientController");
+} = process.env.DATA_STORE === 'firestore'
+  ? require('../firestore/clientController')
+  : require('../controllers/clientController');
 
 // Create a new client
 router.post("/", protect, validate('createClient'), createClient);
