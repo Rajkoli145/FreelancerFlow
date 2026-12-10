@@ -8,7 +8,9 @@ const {
   updateTimeLog,
   deleteTimeLog,
   getUnbilledTimeLogs
-} = require("../controllers/timeLogController");
+} = process.env.DATA_STORE === 'firestore'
+  ? require('../firestore/timeLogController')
+  : require('../controllers/timeLogController');
 
 // Get unbilled time logs (must be before /:id route)
 router.get("/unbilled", protect, getUnbilledTimeLogs);

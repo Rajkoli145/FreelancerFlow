@@ -2,7 +2,10 @@ const dotenv = require('dotenv');
 dotenv.config();
 
 // Validate required environment variables
-const requiredEnvVars = ['MONGO_URI', 'JWT_SECRET'];
+const dataStore = process.env.DATA_STORE || 'mongodb';
+const requiredEnvVars = dataStore === 'firestore'
+  ? ['JWT_SECRET', 'FIREBASE_PROJECT_ID', 'FIREBASE_CLIENT_EMAIL', 'FIREBASE_PRIVATE_KEY']
+  : ['MONGO_URI', 'JWT_SECRET'];
 const missingEnvVars = requiredEnvVars.filter(envVar => !process.env[envVar]);
 
 if (missingEnvVars.length > 0) {
@@ -24,6 +27,7 @@ const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
 
   // Database
+  dataStore,
   mongoUri: process.env.MONGO_URI,
 
   // Authentication
