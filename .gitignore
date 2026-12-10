@@ -28,3 +28,4 @@ coverage/
 
 # Jest global setup temp file
 backend/src/__tests__/setup/.mongo-uri
+.vercel/
