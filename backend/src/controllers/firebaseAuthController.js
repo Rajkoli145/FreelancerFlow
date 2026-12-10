@@ -57,25 +57,39 @@ const firebaseAuth = catchAsync(async (req, res, next) => {
   try {
     // Verify the token with Firebase
     const decodedToken = await admin.auth().verifyIdToken(idToken);
-    const { uid, email, name, picture, firebase } = decodedToken;
-    const provider = firebase?.sign_in_provider || 'google.com';
+    const { uid, email, name, picture, email_verified: emailVerified, firebase } = decodedToken;
+    if (!uid || !email) {
+      throw new AuthenticationError('Firebase account must provide an email address');
+    }
+    const provider = firebase?.sign_in_provider || 'password';
 
     // Map firebase provider to our authProvider enum
-    let authProvider = 'google';
+    let authProvider = 'email';
+    if (provider.includes('google')) authProvider = 'google';
     if (provider.includes('github')) authProvider = 'github';
 
-    // Find or create user
-    let user = await User.findOne({ email: email.toLowerCase() });
+    // Match the Firebase UID first. An unverified email/password account must
+    // never take over an older MongoDB account with the same email address.
+    let user = await User.findOne({ firebaseUid: uid });
+    if (!user) user = await User.findOne({ email: email.toLowerCase() });
+
+    if (user && user.firebaseUid && user.firebaseUid !== uid) {
+      throw new AuthenticationError('This email is already linked to another account');
+    }
+    if (user && !user.firebaseUid && !emailVerified && String(user._id) !== uid) {
+      throw new AuthenticationError('Verify your email before linking this account');
+    }
 
     if (!user) {
+      const requestedRate = Number(req.body.defaultHourlyRate);
       user = await User.create({
-        fullName: name || email.split('@')[0],
+        fullName: name || req.body.fullName?.trim() || email.split('@')[0],
         email: email.toLowerCase(),
         firebaseUid: uid,
         authProvider,
         profilePhoto: picture,
-        defaultHourlyRate: 0,
-        passwordHash: undefined // Explicitly no password for OAuth users
+        defaultHourlyRate: Number.isFinite(requestedRate) && requestedRate >= 0 ? requestedRate : 0,
+        currency: req.body.currency || 'INR',
       });
     } else {
       // Update existing user with firebase info if not already present
@@ -101,7 +115,9 @@ const firebaseAuth = catchAsync(async (req, res, next) => {
           email: user.email,
           profilePhoto: user.profilePhoto,
           role: user.role,
-          authProvider: user.authProvider
+          authProvider: user.authProvider,
+          currency: user.currency,
+          defaultHourlyRate: user.defaultHourlyRate,
         },
         token: appToken,
       },

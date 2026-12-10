@@ -1,4 +1,6 @@
 import axiosInstance from './axioInstance';
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword as updateFirebasePassword } from 'firebase/auth';
+import { auth } from '../config/firebase';
 
 const authRequestOptions = { timeout: 90000 };
 
@@ -77,6 +79,16 @@ export const updateProfile = async (profileData) => {
  */
 export const updatePassword = async (passwordData) => {
   try {
+    if (auth && import.meta.env.VITE_FIREBASE_EMAIL_AUTH === 'true') {
+      await auth.authStateReady();
+      if (!auth.currentUser || auth.currentUser.providerData.every((provider) => provider.providerId !== 'password')) {
+        throw new Error('Password change is only available for email accounts.');
+      }
+      const credential = EmailAuthProvider.credential(auth.currentUser.email, passwordData.currentPassword);
+      await reauthenticateWithCredential(auth.currentUser, credential);
+      await updateFirebasePassword(auth.currentUser, passwordData.newPassword);
+      return { success: true, message: 'Password updated successfully' };
+    }
     const response = await axiosInstance.put('/auth/password', passwordData);
     return response.data;
   } catch (error) {
@@ -84,13 +96,13 @@ export const updatePassword = async (passwordData) => {
   }
 };
 /**
- * User login/signup with Firebase OAuth (Google, GitHub)
+ * Exchange a Firebase Authentication ID token for the app's API token.
  * @param {string} token - Firebase ID Token
  */
-export const loginWithFirebase = async (token) => {
+export const loginWithFirebase = async (token, profile = {}) => {
   try {
     ensureAuthServerConfigured();
-    const response = await axiosInstance.post('/auth/firebase', { token }, authRequestOptions);
+    const response = await axiosInstance.post('/auth/firebase', { token, ...profile }, authRequestOptions);
     return response.data;
   } catch (error) {
     throw authRequestError(error);

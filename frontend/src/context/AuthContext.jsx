@@ -1,15 +1,16 @@
-import React, { createContext, useState, useEffect, useContext, useRef } from 'react';
+import React, { createContext, useState, useEffect } from 'react';
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
 import { login as loginApi, signup as signupApi, getMe, loginWithFirebase } from '../api/authApi';
 import { getCurrencySymbol, formatCurrency } from '../utils/formatCurrency';
-import axiosInstance from '../api/axioInstance';
+import { auth } from '../config/firebase';
 
 const AuthContext = createContext(null);
+const firebaseEmailEnabled = Boolean(auth) && import.meta.env.VITE_FIREBASE_EMAIL_AUTH === 'true';
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const isProcessingAuth = useRef(false);
 
   useEffect(() => {
     const checkLoggedIn = async () => {
@@ -21,7 +22,7 @@ export const AuthProvider = ({ children }) => {
             setUser(response.data);
             setIsAuthenticated(true);
           }
-        } catch (error) {
+        } catch {
           localStorage.removeItem('authToken');
         }
       }
@@ -32,7 +33,13 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     try {
-      const response = await loginApi({ email, password });
+      let response;
+      if (firebaseEmailEnabled) {
+        const credential = await signInWithEmailAndPassword(auth, email, password);
+        response = await loginWithFirebase(await credential.user.getIdToken());
+      } else {
+        response = await loginApi({ email, password });
+      }
 
       if (response.success && response.data.token) {
         localStorage.setItem('authToken', response.data.token);
@@ -53,7 +60,18 @@ export const AuthProvider = ({ children }) => {
 
   const signup = async (userData) => {
     try {
-      const response = await signupApi(userData);
+      let response;
+      if (firebaseEmailEnabled) {
+        const credential = await createUserWithEmailAndPassword(auth, userData.email, userData.password);
+        await updateProfile(credential.user, { displayName: userData.fullName });
+        response = await loginWithFirebase(await credential.user.getIdToken(true), {
+          fullName: userData.fullName,
+          defaultHourlyRate: userData.defaultHourlyRate,
+          currency: userData.currency,
+        });
+      } else {
+        response = await signupApi(userData);
+      }
 
       if (response.success && response.data.token) {
         localStorage.setItem('authToken', response.data.token);
@@ -96,6 +114,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('authToken');
     setUser(null);
     setIsAuthenticated(false);
+    if (auth) signOut(auth).catch(() => {});
   };
 
   // Currency helpers
