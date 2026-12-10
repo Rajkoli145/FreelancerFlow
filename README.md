@@ -374,6 +374,10 @@ The Dockerfile:
 
 The frontend is deployed to [Vercel](https://vercel.com) via the `vercel.json` config in `frontend/`. The backend can be deployed to any Node.js-compatible platform.
 
+For deployed login and registration, set `VITE_API_URL` in the Vercel frontend project to the public backend URL ending in `/api` (for example, `https://your-backend.example.com/api`). The frontend cannot use its local `http://localhost:5000/api` fallback when deployed. The backend still needs `MONGO_URI`, `JWT_SECRET`, and `FRONTEND_URL` set for the deployed environment.
+
+For Google and GitHub sign-in, register a web app in Firebase and copy its web config into the frontend deployment variables listed in `frontend/.env.example` (`VITE_FIREBASE_*`). Enable the Google and GitHub providers in Firebase Authentication and add the frontend deployment domain under authorized domains. GitHub also needs an OAuth app whose callback URL is the Firebase auth handler shown in the Firebase console. On the backend, set `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` from a Firebase service account. Keep the private key only in the backend environment. The Firebase project ID must match on both sides. Redeploy the frontend after changing Vite environment variables.
+
 See [backend/DEPLOYMENT.md](backend/DEPLOYMENT.md) for detailed instructions covering Heroku, Railway, AWS, and Docker.
 
 ---

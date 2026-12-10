@@ -72,10 +72,8 @@ export const AuthProvider = ({ children }) => {
     }
   };
   const socialLogin = async (firebaseIdToken) => {
-    console.log('AuthContext: Initiating social login with backend...');
     try {
       const response = await loginWithFirebase(firebaseIdToken);
-      console.log('AuthContext: Backend social login response:', response);
 
       if (response.success && response.data.token) {
         localStorage.setItem('authToken', response.data.token);

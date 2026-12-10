@@ -4,7 +4,6 @@ import { useAuth } from '../../hooks/useAuth';
 import { Github, Linkedin } from 'lucide-react';
 import { signInWithPopup } from 'firebase/auth';
 import { auth, googleProvider, githubProvider } from '../../config/firebase';
-import axiosInstance from '../../api/axioInstance';
 import './auth.css';
 
 const AuthPage = () => {
@@ -22,7 +21,6 @@ const AuthPage = () => {
   }, [isAuthenticated, user, navigate]);
 
 
-  const [isSignIn, setIsSignIn] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
@@ -63,7 +61,6 @@ const AuthPage = () => {
     bContainer.classList.toggle("is-txl");
     bContainer.classList.toggle("is-z200");
 
-    setIsSignIn(!isSignIn);
     setErrors({});
   };
 
@@ -89,11 +86,28 @@ const AuthPage = () => {
 
   const handleSignIn = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    if (loading) return;
+
+    const newErrors = {};
+    const email = signInData.email.trim();
+    if (!email) {
+      newErrors.email = 'Email is required';
+    } else if (!/\S+@\S+\.\S+/.test(email)) {
+      newErrors.email = 'Invalid email format';
+    }
+    if (!signInData.password) {
+      newErrors.password = 'Password is required';
+    }
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      return;
+    }
+
     setErrors({});
+    setLoading(true);
 
     try {
-      const result = await login(signInData.email, signInData.password);
+      const result = await login(email, signInData.password);
 
       if (result.success) {
         if (result.user?.role === 'admin') {
@@ -166,17 +180,14 @@ const AuthPage = () => {
   const handleSocialLogin = async (provider) => {
     setLoading(true);
     setErrors({});
-    console.log('AuthPage: Starting social login popup...');
     try {
-      if (!auth || !auth.app) {
+      if (!auth || !provider) {
         throw new Error('Social authentication is not configured in this environment.');
       }
       const result = await signInWithPopup(auth, provider);
-      console.log('AuthPage: Popup success, getting token...');
       const idToken = await result.user.getIdToken();
 
       const res = await socialLogin(idToken);
-      console.log('AuthPage: Social login response:', res);
 
       if (res.success) {
         navigate(res.user?.role === 'admin' ? '/admin' : '/dashboard');

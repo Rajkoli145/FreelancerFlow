@@ -15,7 +15,12 @@ let auth = null;
 let googleProvider = null;
 let githubProvider = null;
 
-const hasFirebaseConfig = firebaseConfig.apiKey && firebaseConfig.apiKey.trim() !== "";
+const hasFirebaseConfig = [
+  firebaseConfig.apiKey,
+  firebaseConfig.authDomain,
+  firebaseConfig.projectId,
+  firebaseConfig.appId,
+].every((value) => typeof value === 'string' && value.trim() !== '');
 
 if (hasFirebaseConfig) {
   try {
@@ -29,10 +34,6 @@ if (hasFirebaseConfig) {
   }
 } else {
   console.warn("Firebase configuration is missing. Social login will be disabled.");
-  // Provide mock objects so importing them does not throw ReferenceErrors
-  auth = { app: null };
-  googleProvider = {};
-  githubProvider = {};
 }
 
 export { auth, googleProvider, githubProvider };

@@ -1,15 +1,34 @@
 import axiosInstance from './axioInstance';
 
+const authRequestOptions = { timeout: 90000 };
+
+const ensureAuthServerConfigured = () => {
+  if (import.meta.env.PROD && !import.meta.env.VITE_API_URL) {
+    throw new Error('Authentication is unavailable because the server is not configured.');
+  }
+};
+
+const authRequestError = (error) => {
+  if (error.code === 'ECONNABORTED') {
+    return new Error('The login server did not respond. Please try again.');
+  }
+  if (!error.response && error.message === 'Network Error') {
+    return new Error('Cannot reach the login server. Please try again later.');
+  }
+  return error.response?.data || error;
+};
+
 /**
  * User signup/registration
  * @param {Object} userData - { fullName, email, password, defaultHourlyRate?, currency? }
  */
 export const signup = async (userData) => {
   try {
-    const response = await axiosInstance.post('/auth/signup', userData);
+    ensureAuthServerConfigured();
+    const response = await axiosInstance.post('/auth/signup', userData, authRequestOptions);
     return response.data;
   } catch (error) {
-    throw error.response?.data || error;
+    throw authRequestError(error);
   }
 };
 
@@ -19,10 +38,11 @@ export const signup = async (userData) => {
  */
 export const login = async (credentials) => {
   try {
-    const response = await axiosInstance.post('/auth/login', credentials);
+    ensureAuthServerConfigured();
+    const response = await axiosInstance.post('/auth/login', credentials, authRequestOptions);
     return response.data;
   } catch (error) {
-    throw error.response?.data || error;
+    throw authRequestError(error);
   }
 };
 
@@ -69,9 +89,10 @@ export const updatePassword = async (passwordData) => {
  */
 export const loginWithFirebase = async (token) => {
   try {
-    const response = await axiosInstance.post('/auth/firebase', { token });
+    ensureAuthServerConfigured();
+    const response = await axiosInstance.post('/auth/firebase', { token }, authRequestOptions);
     return response.data;
   } catch (error) {
-    throw error.response?.data || error;
+    throw authRequestError(error);
   }
 };
